@@ -1,6 +1,10 @@
 package maz.item_microservice;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import maz.item_microservice.dto.ItemDTO;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,17 +41,14 @@ public class ItemController {
     }
 
     @PostMapping
-    public ResponseEntity<?> insertNewItem(@RequestBody Item item) {
-        try {
-            // save a new item to the DB
-            Item newItem = itemService.insertNewItem(item);
-            return ResponseEntity
-                    .created(URI.create("/item/" + newItem.getItemId()))
-                    .body(newItem);
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body(e.getMessage());
-        }
+    public ResponseEntity<ItemDTO> insertNewItem(
+            @Valid
+            @RequestBody ItemDTO reqDTO) {
+        ItemDTO response = itemService.insertNewItem(reqDTO);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(response);
     }
+
 
     @PatchMapping
     public ResponseEntity<?> updateItem(@RequestBody Item item) {

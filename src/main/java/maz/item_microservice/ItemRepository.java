@@ -5,6 +5,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ItemRepository extends JpaRepository<Item, Long> {
-
-    Item findByItemNameIgnoreCase(String itemName);
+    boolean existsByItemNameIgnoreCase(String itemName);
 }
