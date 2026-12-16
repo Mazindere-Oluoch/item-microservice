@@ -3,6 +3,7 @@ package maz.item_microservice;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import maz.item_microservice.dto.ItemDTO;
+import org.apache.coyote.Response;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -25,19 +27,13 @@ public class ItemController {
     private final ItemService itemService;
 
     @GetMapping
-    public ResponseEntity<?> getAllItems() {
+    public ResponseEntity<List<ItemDTO>> getAllItems() {
         return ResponseEntity.ok(itemService.getAllItems());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getItemById(@PathVariable Long id) {
-        Optional<Item> item = itemService.getItemById(id);
-
-        if (item.isPresent()) {
-            return ResponseEntity.ok(item.get());
-        }
-
-        return ResponseEntity.notFound().build(); //todo have good exception handling
+    public ResponseEntity<ItemDTO> getItemById(@PathVariable Long id) {
+        return ResponseEntity.ok(itemService.getItemById(id));
     }
 
     @PostMapping
@@ -49,7 +45,7 @@ public class ItemController {
                 .body(response);
     }
 
-
+    //todo refactor this method below
     @PatchMapping
     public ResponseEntity<?> updateItem(@RequestBody Item item) {
         try {
@@ -60,12 +56,9 @@ public class ItemController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteItem(@PathVariable Long id) {
-        try {
-            itemService.deleteItemById(id);
-            return ResponseEntity.ok("item with " + id + " deleted");
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body(e.getMessage());
-        }
+    public ResponseEntity<Void> deleteItem(@PathVariable Long id) {
+        itemService.deleteItemById(id);
+        return ResponseEntity.noContent()
+                .build();
     }
 }

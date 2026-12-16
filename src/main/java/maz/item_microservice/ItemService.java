@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import maz.item_microservice.dto.ItemDTO;
 import maz.item_microservice.exceptions.ConflictException;
+import maz.item_microservice.exceptions.ResourceNotFoundException;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +18,20 @@ import java.util.Optional;
 public class ItemService {
     private final ItemRepository itemRepository;
 
-    public List<Item> getAllItems() {
-        return itemRepository.findAll();
-    }
+    public List<ItemDTO> getAllItems() {
+        return itemRepository.findAll() //retrieves from DB as list
+                .stream()//allows processing of each item
+                .map(this::toDTO) //converts each entity to DTO
+                .toList();//collects the converted DTOs into a list
+    } //todo learn deeply abt Stream API
 
-    public Optional<Item> getItemById(Long id) {
-        return itemRepository.findById(id);
+    public ItemDTO getItemById(Long id) {
+        Item item = itemRepository.findById(id).
+                orElseThrow(() -> new ResourceNotFoundException(
+                        "Item not found of id: " + id
+                ));
+        return toDTO(item);
+
     }
 
     @Transactional
@@ -64,8 +73,13 @@ public class ItemService {
     }
 
 
+    @Transactional
     public void deleteItemById(Long id) {
-        itemRepository.deleteById(id);
+        Item item = itemRepository.findById(id).
+                orElseThrow(() -> new ResourceNotFoundException(
+                        "Item not found of id: " + id
+                ));
+        itemRepository.delete(item);
 
     }
 }
