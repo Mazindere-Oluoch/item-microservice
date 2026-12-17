@@ -2,15 +2,15 @@ package maz.item_microservice;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import maz.item_microservice.dto.ItemDTO;
+import maz.item_microservice.dto.ItemResponseDTO;
+import maz.item_microservice.dto.CreateItemRequestDTO;
+import maz.item_microservice.dto.UpdateItemRequestDTO;
 import maz.item_microservice.exceptions.ConflictException;
 import maz.item_microservice.exceptions.ResourceNotFoundException;
-import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -18,67 +18,77 @@ import java.util.Optional;
 public class ItemService {
     private final ItemRepository itemRepository;
 
-    public List<ItemDTO> getAllItems() {
+    public List<ItemResponseDTO> getAllItems() {
         return itemRepository.findAll() //retrieves from DB as list
                 .stream()//allows processing of each item
                 .map(this::toDTO) //converts each entity to DTO
                 .toList();//collects the converted DTOs into a list
     } //todo learn deeply abt Stream API
 
-    public ItemDTO getItemById(Long id) {
-        Item item = itemRepository.findById(id).
-                orElseThrow(() -> new ResourceNotFoundException(
-                        "Item not found of id: " + id
+    private Item getItemEntityById(Long id) {
+        return itemRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Item not found with id: " + id
                 ));
-        return toDTO(item);
+    }
+
+    public ItemResponseDTO getItemById(Long id) {
+        return toDTO(getItemEntityById(id));
 
     }
 
     @Transactional
-    public ItemDTO insertNewItem(ItemDTO itemDto) {
-        String itemName = itemDto.itemName().trim();
+    public ItemResponseDTO insertNewItem(CreateItemRequestDTO requestDTO) {
+        String itemName = requestDTO.itemName().trim();
         if (itemRepository.existsByItemNameIgnoreCase(itemName)) {
             throw new ConflictException("item '" + itemName + "' already exists");
         }
 
-        Item item = toEntity(itemDto);
+        Item item = toEntity(requestDTO);
         Item savedItem = itemRepository.save(item);
         log.info("item saved of id: {}", savedItem.getItemId());
         return toDTO(savedItem);
     }
 
     //convert  request itemDTO to item entity for saving
-    private Item toEntity(ItemDTO dto) {
+    private Item toEntity(CreateItemRequestDTO dto) {
         Item item = new Item();
         item.setItemName(dto.itemName().trim());
         item.setDescription(dto.description().trim());
         return item;
     }
 
+    // modify existing entity
+    private void updateEntity(UpdateItemRequestDTO dto, Item item){
+        item.setItemName(dto.itemName().trim());
+        item.setDescription(dto.description().trim());
+    }
+
     //converting Item entity to a response DTO
-    private ItemDTO toDTO(Item item) {
-        return new ItemDTO(item.getItemId(),
+    private ItemResponseDTO toDTO(Item item) {
+        return new ItemResponseDTO(item.getItemId(),
                 item.getItemName(),
                 item.getDescription());
     }
 
-    public Item updateItem(Item updatedItem) {
-        //record to be updated has to exist first
-        Item item = itemRepository.findById(updatedItem.getItemId()).orElseThrow(
-                () -> new RuntimeException("Item not found"));
-        BeanUtils.copyProperties(updatedItem, item);
+    @Transactional
+    public ItemResponseDTO updateItem(Long id, UpdateItemRequestDTO requestDTO) {
+        Item item = getItemEntityById(id); //check whether the record exists
+        String itemName = requestDTO.itemName().trim();
+        if (itemRepository.existsByItemNameIgnoreCaseAndItemIdNot(itemName, id)){
+            throw new ConflictException("Item '" + itemName + "' already exists");
+        }
 
+        updateEntity(requestDTO, item);
+        Item updatedItem = itemRepository.save(item);
+        return toDTO(updatedItem);
 
-        return itemRepository.save(item);
     }
 
 
     @Transactional
     public void deleteItemById(Long id) {
-        Item item = itemRepository.findById(id).
-                orElseThrow(() -> new ResourceNotFoundException(
-                        "Item not found of id: " + id
-                ));
+        Item item = getItemEntityById(id);
         itemRepository.delete(item);
 
     }
